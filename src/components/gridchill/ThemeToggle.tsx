@@ -29,7 +29,7 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
-      className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      className="gc-theme-toggle flex min-h-11 items-center gap-1.5 rounded-sm px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
       {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
       <span>{next === "light" ? "Light mode" : "Dark mode"}</span>

@@ -2,45 +2,33 @@ import type { Kpis } from "@/lib/sim";
 import { fmt } from "./format";
 
 export function KpiCards({ k, scale }: { k: Kpis; scale: string }) {
-  const cards = [
-    {
-      label: "Monthly bill saved",
-      value: `KES ${fmt(k.monthlySavedKes)}`,
-      sub: `${fmt(k.savedPct, 1)}% vs a 24/7 thermostat, from the simulated tariff and temperature-dependent COP`,
-    },
-    {
-      label: "Evening load shed, 6–10 PM",
-      value: `${fmt(k.eveningKwShed, 1)} kW`,
-      sub: "Average load removed across all four peak hours",
-    },
-    {
-      label: "Cold banked overnight",
-      value: `${fmt(k.nightThermalKwh, 1)} kWh thermal`,
-      sub: "Cold stored at 05:55 vs baseline. This is thermal, not electrical, kWh",
-    },
-    {
-      label: "AI safety and ride-through",
-      value: k.safe ? `${fmt(k.rideThroughHours, 1)} hours` : "SAFETY BREACH",
-      sub: `${k.safe ? "AI stayed safe" : "Do not dispatch"}; fixed timer ${k.fixedTimerBreached ? "breached" : "stayed safe"}. Ride-through at 18:00${scale === "Aggregated across 60 rooms" ? " (fleet minimum)" : ""}`,
-      bad: !k.safe,
-    },
+  const supporting = [
+    { label: "Evening demand shifted", value: `${fmt(k.eveningKwShed, 1)} kW`, detail: "Average load removed across 18:00–22:00" },
+    { label: "Thermal energy banked", value: `${fmt(k.nightThermalKwh, 1)} kWhₜₕ`, detail: "Stored cooling at 05:55 versus baseline; not electrical energy" },
+    { label: "Ride-through at 18:00", value: `${fmt(k.rideThroughHours, 1)} h`, detail: k.safe ? "AI strategy stayed within the modelled safe band" : "Safety breach: do not dispatch this scenario" },
   ];
+
   return (
-    <section aria-label="Key results">
-      <dl className="grid grid-cols-1 divide-y divide-border rounded-md border border-border bg-card sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
-        {cards.map((c) => (
-          <div key={c.label} className="p-5 sm:border-b sm:border-border xl:border-b-0">
-            <dt className="text-sm text-muted-foreground">{c.label}</dt>
-            <dd
-              className={`mt-2 font-display text-3xl font-medium tracking-tight ${c.bad ? "text-destructive" : "text-foreground"}`}
-            >
-              {c.value}
-            </dd>
-            <p className="mt-2 text-sm leading-snug text-muted-foreground">{c.sub}</p>
+    <section className="gc-kpi-section" aria-label="Modelled energy results">
+      <div className="gc-lead-kpi">
+        <div>
+          <p className="gc-overline">ESTIMATED MONTHLY BILL IMPACT</p>
+          <p className="gc-lead-value">KES {fmt(k.monthlySavedKes)}</p>
+          <p className="gc-lead-context">{fmt(k.savedPct, 1)}% versus a 24/7 thermostat, using the simulated tariff and temperature-dependent COP. A positive value indicates a lower modelled bill.</p>
+        </div>
+        <span className="gc-estimate-label">MODEL ESTIMATE</span>
+      </div>
+      <dl className="gc-supporting-kpis">
+        {supporting.map((item) => (
+          <div className="gc-supporting-kpi" key={item.label}>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+            <p>{item.detail}</p>
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-muted-foreground">{scale}</p>
+      <p className="gc-kpi-scale">{scale}</p>
+      <p className="gc-comparison-note">Fixed-timer comparison: {k.fixedTimerBreached ? "temperature limit breached" : "remained inside the modelled safe band"}. All savings and performance values are simulated, not measured customer results.</p>
     </section>
   );
 }

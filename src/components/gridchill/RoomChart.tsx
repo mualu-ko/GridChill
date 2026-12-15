@@ -224,14 +224,14 @@ function ChartCard({
   children: React.ReactElement;
 }) {
   return (
-    <div className="rounded-md border border-border bg-card p-5">
-      <h3 className="font-display text-lg font-medium text-foreground">{title}</h3>
+    <section className="gc-chart-panel rounded-md border border-border bg-card p-5" aria-label={title}>
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
       <p className="mb-4 text-sm text-muted-foreground">{note}</p>
-      <div className="h-72">
+      <div className="gc-chart-frame h-72" role="img" aria-label={`${title}. ${note}. Three strategy traces are shown: baseline thermostat, fixed timer and GridChill AI.`}>
         <ResponsiveContainer width="100%" height="100%">
           {children}
         </ResponsiveContainer>
       </div>
-    </div>
+    </section>
   );
 }
