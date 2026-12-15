@@ -48,7 +48,10 @@ export function RoomCharts({
   const pad = (c.hi - c.lo) * 0.6;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <ChartCard title="Room temperature (°C)" note={`Safe band ${c.lo}°C to ${c.hi}°C`}>
+      <ChartCard
+        title="Room temperature (°C)"
+        note={`Single unscaled room · one modelled day · safe band ${c.lo}°C to ${c.hi}°C`}
+      >
         <ComposedChart data={data}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="t" tick={tick} interval={35} />
@@ -102,7 +105,7 @@ export function RoomCharts({
       </ChartCard>
       <ChartCard
         title="Compressor power (kW)"
-        note="Shaded teal = off-peak (10 PM–6 AM) at 10.5 KES/kWh; shaded red = 6–10 PM peak"
+        note="Single unscaled room · one modelled day. Teal: cheaper hours; red: evening peak."
       >
         <ComposedChart data={data}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
@@ -149,7 +152,7 @@ export function FleetChart({
   naive,
   ai,
   title = "Aggregate load of 60 cold rooms (kW)",
-  note = "20 identical model rooms per commodity; alternating 30-min shed slots with forecast safety guards",
+  note = "One modelled day · all 60 rooms, 20 per commodity. Guarded 30-minute cooling pauses.",
 }: {
   baseline: number[];
   naive: number[];
@@ -164,10 +167,7 @@ export function FleetChart({
     a: ai[i],
   }));
   return (
-    <ChartCard
-      title={title}
-      note={note}
-    >
+    <ChartCard title={title} note={note}>
       <ComposedChart data={data}>
         <CartesianGrid stroke="var(--border)" vertical={false} />
         <XAxis dataKey="t" tick={tick} interval={23} />
@@ -228,10 +228,17 @@ function ChartCard({
   children: React.ReactElement;
 }) {
   return (
-    <section className="gc-chart-panel rounded-md border border-border bg-card p-5" aria-label={title}>
+    <section
+      className="gc-chart-panel rounded-md border border-border bg-card p-5"
+      aria-label={title}
+    >
       <h3 className="text-base font-semibold text-foreground">{title}</h3>
       <p className="mb-4 text-sm text-muted-foreground">{note}</p>
-      <div className="gc-chart-frame h-72" role="img" aria-label={`${title}. ${note}. Three strategy traces are shown: baseline thermostat, fixed timer and GridChill AI.`}>
+      <div
+        className="gc-chart-frame h-72"
+        role="img"
+        aria-label={`${title}. ${note}. Three strategy traces are shown: baseline thermostat, fixed timer and GridChill AI.`}
+      >
         <ResponsiveContainer width="100%" height="100%">
           {children}
         </ResponsiveContainer>

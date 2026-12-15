@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import responsiveSpacingCss from "../responsive-spacing.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { DashboardSessionProvider } from "@/components/gridchill/DashboardSession";
 
 function NotFoundComponent() {
   return (
@@ -83,7 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "GridChill AI — Cold-room Virtual Power Plant" },
-      { name: "description", content: "AI thermal-battery control for Kenyan cold rooms: shift load to cheap night geothermal and shed the evening peak safely." },
+      {
+        name: "description",
+        content:
+          "AI thermal-battery control for Kenyan cold rooms: shift load to cheap night geothermal and shed the evening peak safely.",
+      },
       { name: "author", content: "GridChill" },
       { property: "og:title", content: "GridChill AI" },
       { property: "og:description", content: "AI thermal-battery control for Kenyan cold rooms." },
@@ -97,7 +102,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -108,11 +116,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: 'try{if(localStorage.getItem("gridchill-theme")==="dark")document.documentElement.classList.add("dark")}catch{}',
+            __html:
+              'try{if(localStorage.getItem("gridchill-theme")==="dark")document.documentElement.classList.add("dark")}catch{}',
           }}
         />
         <HeadContent />
@@ -131,7 +140,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <DashboardSessionProvider>
+        <Outlet />
+      </DashboardSessionProvider>
     </QueryClientProvider>
   );
 }

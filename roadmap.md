@@ -1,6 +1,4 @@
 # Current tasks
-- [x] Add read-only energy and peak-power research comparisons to the cold hub.
-- [x] Verify reference scope, stress context, mobile layout and unchanged VPP reporting.
-- [x] Add whole-hub compressor totals, room-count control and separate representative room detail to the operator side.
-- [x] Use the owner's chosen 10-room initial hub example.
-- [x] Verify room-count aggregation, hub charts, mobile layout and unchanged VPP reporting.
+- [x] Simplify both tabs, remove pharma/vaccine copy and label each estimate's period and room scope.
+- [x] Add a small floating Anthropic-powered helper grounded in the current dashboard, with separate conversations that disappear on reload.
+- [x] Verify chart fidelity, live chat responses, both tabs, light mode and small-screen layout.
