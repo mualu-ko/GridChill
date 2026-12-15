@@ -1,13 +1,13 @@
-import { Banknote, Zap, Moon, Leaf } from "lucide-react";
+import { Banknote, Zap, Moon, ShieldCheck } from "lucide-react";
 import type { Kpis } from "@/lib/sim";
 import { fmt } from "./format";
 
 export function KpiCards({ k, scale }: { k: Kpis; scale: string }) {
   const cards = [
-    { icon: Banknote, label: "Monthly Bill Saved", value: `KES ${fmt(k.monthlySavedKes)}`, sub: `${fmt(k.savedPct, 1)}% vs 24/7 thermostat · 50% off-peak shift + cooler night COP` },
+    { icon: Banknote, label: "Monthly Bill Saved", value: `KES ${fmt(k.monthlySavedKes)}`, sub: `${fmt(k.savedPct, 1)}% vs 24/7 thermostat · simulated tariff + temperature-dependent COP` },
     { icon: Zap, label: "Evening kW Shed (6–10 PM)", value: `${fmt(k.eveningKwShed, 1)} kW`, sub: "Average load removed across all 4 peak hours" },
-    { icon: Moon, label: "Night Geothermal kWh Rescued", value: `${fmt(k.nightKwhRescued)} kWh/mo`, sub: "Extra off-peak energy banked as cold (10 PM–6 AM)" },
-    { icon: Leaf, label: "CO₂ & Spoilage Avoided", value: `${fmt(k.co2KgAvoided)} kg CO₂`, sub: k.spoilageKgAvoided > 0 ? `+ ${fmt(k.spoilageKgAvoided)} kg produce saved vs fixed timer` : "Fixed timer stays safe today — no spoilage risk" },
+    { icon: Moon, label: "Cold Banked Overnight", value: `${fmt(k.nightThermalKwh, 1)} kWh thermal`, sub: "Cold stored at 05:55 vs baseline — not electrical kWh" },
+    { icon: ShieldCheck, label: "AI Safety & Ride-Through", value: k.safe ? `${fmt(k.rideThroughHours, 1)} hours` : "SAFETY BREACH", sub: `${k.safe ? "AI stayed safe" : "Do not dispatch"} · fixed timer ${k.fixedTimerBreached ? "breached" : "stayed safe"}. Ride-through at 18:00${scale === "Aggregated across 60 rooms" ? " (fleet minimum)" : ""}` },
   ];
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
