@@ -11,6 +11,7 @@ import { Logo } from "@/components/gridchill/Logo";
 import { KpiCards } from "@/components/gridchill/KpiCards";
 import { FleetChart, RoomCharts } from "@/components/gridchill/RoomChart";
 import { Copilot } from "@/components/gridchill/Copilot";
+import { ThemeToggle } from "@/components/gridchill/ThemeToggle";
 import { fmt } from "@/components/gridchill/format";
 
 export const Route = createFileRoute("/")({
@@ -70,9 +71,12 @@ function Index() {
             <span className="font-semibold text-foreground">Data Transparency · </span>
             <span className="text-primary">Weather: Open-Meteo when available</span> | <span className="text-warning">Simulated: Thermal Physics & Room Telemetry</span>
           </div>
-          <div role="tablist" aria-label="Portal" className="ml-auto flex rounded-lg border border-border bg-card p-1">
-            <PortalTab active={portal === "operator"} onClick={() => setPortal("operator")} icon={<Snowflake className="h-4 w-4" />} label="Cold Hub Operator Portal" />
-            <PortalTab active={portal === "vpp"} onClick={() => setPortal("vpp")} icon={<Radio className="h-4 w-4" />} label="Kenya Power VPP Aggregator" />
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <ThemeToggle />
+            <div role="tablist" aria-label="Portal" className="flex rounded-lg border border-border bg-card p-1">
+              <PortalTab active={portal === "operator"} onClick={() => setPortal("operator")} icon={<Snowflake className="h-4 w-4" />} label="Cold Hub Operator Portal" />
+              <PortalTab active={portal === "vpp"} onClick={() => setPortal("vpp")} icon={<Radio className="h-4 w-4" />} label="Kenya Power VPP Aggregator" />
+            </div>
           </div>
         </div>
       </header>

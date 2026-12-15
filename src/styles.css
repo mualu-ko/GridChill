@@ -77,9 +77,49 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.75rem;
   --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --background: oklch(0.97 0.008 255);
+  --foreground: oklch(0.23 0.025 255);
+  --card: oklch(0.995 0.003 255);
+  --card-foreground: oklch(0.23 0.025 255);
+  --popover: oklch(0.995 0.003 255);
+  --popover-foreground: oklch(0.23 0.025 255);
+  --primary: oklch(0.53 0.13 158);
+  --primary-foreground: oklch(0.98 0.01 160);
+  --secondary: oklch(0.93 0.015 255);
+  --secondary-foreground: oklch(0.28 0.025 255);
+  --muted: oklch(0.93 0.015 255);
+  --muted-foreground: oklch(0.47 0.025 255);
+  --accent: oklch(0.92 0.035 165);
+  --accent-foreground: oklch(0.31 0.055 160);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --warning: oklch(0.55 0.12 75);
+  --info: oklch(0.5 0.12 235);
+  --border: oklch(0.86 0.015 255);
+  --input: oklch(0.86 0.015 255);
+  --ring: oklch(0.53 0.13 158);
+  --chart-1: oklch(0.46 0.025 255);
+  --chart-2: oklch(0.61 0.14 75);
+  --chart-3: oklch(0.53 0.13 158);
+  --chart-4: oklch(0.5 0.12 235);
+  --chart-5: oklch(0.55 0.2 25);
+  --grid-glow: radial-gradient(1200px 500px at 10% -10%, oklch(0.53 0.13 158 / 0.09), transparent 60%);
+  --sidebar: oklch(0.95 0.01 255);
+  --sidebar-foreground: oklch(0.23 0.025 255);
+  --sidebar-primary: oklch(0.53 0.13 158);
+  --sidebar-primary-foreground: oklch(0.98 0.01 160);
+  --sidebar-accent: oklch(0.93 0.015 255);
+  --sidebar-accent-foreground: oklch(0.28 0.025 255);
+  --sidebar-border: oklch(0.86 0.015 255);
+  --sidebar-ring: oklch(0.53 0.13 158);
+}
+
+.dark {
+  color-scheme: dark;
   --background: oklch(0.17 0.02 255);
   --foreground: oklch(0.95 0.01 250);
   --card: oklch(0.21 0.022 255);
@@ -115,10 +155,6 @@
   --sidebar-accent-foreground: oklch(0.95 0.01 250);
   --sidebar-border: oklch(0.32 0.02 255);
   --sidebar-ring: oklch(0.76 0.17 158);
-}
-
-.dark {
-  color-scheme: dark;
 }
 
 @layer base {

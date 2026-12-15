@@ -111,6 +111,11 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: 'try{if(localStorage.getItem("gridchill-theme")==="light")document.documentElement.classList.remove("dark")}catch{}',
+          }}
+        />
         <HeadContent />
       </head>
       <body>
