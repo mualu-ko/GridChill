@@ -1,6 +1,7 @@
 import type { aggregateHub, simulateDashboard, simulateFleet } from "./sim";
 import { compareBenchmark, hubBenchmarkReference } from "./benchmark-comparison";
 import type { HubPreset, CommodityId } from "./sim";
+import type { FacilityScenario } from "./facility-scenarios";
 
 /** Capture the same data used by the visible cards and graphs, on each Send. */
 export function dashboardContext(input: {
@@ -13,6 +14,7 @@ export function dashboardContext(input: {
   room: ReturnType<typeof simulateDashboard>;
   hub: ReturnType<typeof aggregateHub>;
   fleet: ReturnType<typeof simulateFleet>;
+  quickScenario?: FacilityScenario | undefined;
 }) {
   const { portal, room, hub, fleet } = input;
   const group = portal === "operator" ? hub : fleet;
@@ -25,11 +27,20 @@ export function dashboardContext(input: {
     roomCount: portal === "operator" ? hub.roomCount : 60,
     roomComposition:
       portal === "operator" ? room.result.commodity.label : "20 meat, 20 rose, 20 avocado rooms",
-    sizeFactor: portal === "operator" ? hub.sizeFactor : 1,
+    sizeFactor: portal === "operator" ? hub.sizeFactor : fleet.sizeFactor,
     facilityPreset:
-      portal === "operator"
+      input.quickScenario?.label ??
+      (portal === "operator"
         ? (input.preset?.label ?? "Custom model rooms")
-        : "Unscaled model rooms",
+        : "Unscaled model rooms"),
+    nominalScenario: input.quickScenario
+      ? {
+          roomsPerSite: input.quickScenario.rooms,
+          nominalSitePeakKw: input.quickScenario.referencePeakKw,
+          nominalFleetPeakKw: input.quickScenario.fleetReferencePeakKw,
+          note: "Size scenario from synthetic-weather baseline, not measured or forced forecast peak.",
+        }
+      : null,
     periods: {
       moneyAndEnergy: "month = 30 repeats of one model day; not a year",
       graphs: "one 24-hour model day, 5-minute samples after a warm-up day",
@@ -39,6 +50,14 @@ export function dashboardContext(input: {
     },
     kpis: group.kpis,
     monthlyEnergyAndCharges: group.energy,
+    dailyTimelineAccounting: group.accounting,
+    utilityValue: portal === "vpp" ? fleet.accounting.utility : null,
+    dispatch: {
+      description:
+        "Guarded alternating 30-minute pause slots at 18:00–22:00; up to 120 minutes intentional shedding. Original room engine; no fleet waves or staggered restarts.",
+      restart:
+        "Original thermostat resumes off-peak at 22:00; no staggered-restart scenario enabled.",
+    },
     groupedPowerGraphKw: { baseline: group.baseline, fixedTimer: group.naive, gridchill: group.ai },
     singleUnscaledRoom:
       portal === "operator"

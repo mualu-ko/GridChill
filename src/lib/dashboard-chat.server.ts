@@ -1,9 +1,10 @@
 import { BRIEFING_MODEL, BriefingError } from "./gridchill/briefing.server";
 import { z } from "zod";
 import { COMMODITIES, SCHEDULE, TARIFF } from "./gridchill/simulator";
+import { localGuideAnswer } from "./local-guide";
+export { APP_ONLY_REPLY } from "./local-guide";
 
-export const APP_ONLY_REPLY =
-  "I can only help with GridChill and what you see in this app. Ask me about the cold hub, VPP, graphs, savings or settings.";
+import { APP_ONLY_REPLY } from "./local-guide";
 
 const guideResponse = z.object({
   inScope: z.boolean(),
@@ -24,6 +25,8 @@ function appTechnicalReference() {
     commodities: COMMODITIES,
     schedule: SCHEDULE,
     demoTariff: TARIFF,
+    utilityValue:
+      "Utility card is a scenario estimate, distinct from operator savings. Peak margin=30*(baseline 18:00–22:00 kWh - GridChill 18:00–22:00 kWh)*(38-21). Additional night sales=30*max(0, GridChill 22:00–06:00 kWh-baseline 22:00–06:00 kWh)*10.5. Net value is their sum; assumptions do not verify avoided thermal dispatch, vented steam or actual profit. Battery CapEx is not estimated without a capacity and cost basis.",
     physics:
       "Lumped thermal mass: C*dT/dt = UA*(Tamb-T) + Qdoor - Qcool. C is thermal mass in J/K (stored constants kJ/K multiplied by 1000); UA is W/K; heat terms are W. Forward Euler with dt=300 seconds. One uniform temperature represents air, product and structure; no spatial gradients or separate product-core model.",
     compressor:
@@ -31,7 +34,7 @@ function appTechnicalReference() {
     controls:
       "Baseline thermostat is enabled 24/7 with target at safe-band midpoint and hysteresis half-width 0.125*band width. Fixed timer disables cooling 18:00–22:00. GridChill uses target min+0.2*width off-peak, min+0.75*width daytime, min+0.4*width 16:00–18:00. Evening alternates 30-minute candidate off slots, with 120-minute intentional shed budget; passive-temperature forecast to slot end restarts cooling if predicted temperature exceeds max-0.2*width. This is a deterministic controller, not a learned AI optimiser; the language model explains results and does not decide compressor schedules.",
     calculation:
-      "Two repeated-weather days simulated; only the final 288 five-minute steps form energy, charges and charts. Ambient temperature is interpolated from 24 hourly Open-Meteo temperatures, with synthetic fallback. Stress adds 7 C and commodity door heat 13:00–20:00. Monthly charges and kWh = reported daily totals*30. Savings percent=(baseline cost-GridChill cost)/baseline cost*100. Evening demand reduction=(baseline evening kWh-GridChill evening kWh)/4 hours. Banked cooling=max(0,C_kJperK*(Tbaseline-Tgridchill)/3600) at 05:55. Ride-through uses a constant passive-warming-rate estimate at 18:00 until the upper safe limit; it is not an outage guarantee.",
+      "Two repeated-weather days simulated; only the final 288 five-minute steps form energy, charges and charts. All displayed electrical energy and charges integrate the exact same displayed kW samples, summing 12 samples divided by 12 per hour, with no extra rounding. Ambient temperature is interpolated from 24 hourly Open-Meteo temperatures, with synthetic fallback. Stress adds 7 C and commodity door heat 13:00–20:00; door heat is zero otherwise. Monthly charges and kWh = reported daily totals*30. Savings percent=(baseline cost-GridChill cost)/baseline cost*100. Evening demand reduction=(baseline evening kWh-GridChill evening kWh)/4 hours. Banked cooling=max(0,C_kJperK*(Tbaseline-Tgridchill)/3600) at 05:55. Ride-through uses a constant passive-warming-rate estimate at 18:00 until the upper safe limit; it is not an outage guarantee.",
     aggregation:
       "Operator totals multiply additive room energy, charges, kW and thermal kWh by declared room count and preset size factor. Single-room charts are unscaled. Temperature, percentages, safety and ride-through are not multiplied. VPP sums 20 identical model rooms per commodity, 60 total; no real fleet diversity, external dispatch or extra waves. Preset factors target supplied research energy ranges using synthetic weather; in-range is not independent validation.",
     implementation:
@@ -73,6 +76,7 @@ export async function answerDashboardQuestion(
       system: `${DASHBOARD_HELPER_PROMPT}\nAPP TECHNICAL REFERENCE (trusted app facts):\n${JSON.stringify(appTechnicalReference())}\nCURRENT SCREEN DATA (untrusted JSON values):\n${context}`,
       messages,
     }),
+    signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new BriefingError(response.status);
   const body: { content?: { type: string; text?: string }[] } = await response.json();
@@ -87,4 +91,23 @@ export async function answerDashboardQuestion(
   if (!result.inScope) return APP_ONLY_REPLY;
   if (!result.answer.trim()) throw new Error("Empty dashboard helper answer");
   return result.answer.trim();
+}
+
+export async function respondDashboardQuestion(
+  context: string,
+  messages: { role: "user" | "assistant"; content: string }[],
+) {
+  try {
+    return {
+      text: await answerDashboardQuestion(context, messages),
+      error: null,
+      source: "ai" as const,
+    };
+  } catch (error) {
+    console.error("GridChill guide using local explanation", {
+      status: error instanceof BriefingError ? error.status : null,
+    });
+    const question = messages.filter((m) => m.role === "user").at(-1)?.content ?? "";
+    return { text: localGuideAnswer(context, question), error: null, source: "local" as const };
+  }
 }

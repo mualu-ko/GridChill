@@ -18,6 +18,7 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { askDashboardHelper } from "@/lib/dashboard-chat.functions";
+import { localGuideAnswer } from "@/lib/local-guide";
 import { useDashboardSession, type GuideMessage, type GuideThread } from "./DashboardSession";
 import { Logo } from "./Logo";
 
@@ -133,7 +134,16 @@ export function FloatingChat({ context, screenLabel }: { context: string; screen
             ? {
                 ...item,
                 pending: false,
-                error: "Could not reach the helper. Your question is kept; try again.",
+                error: null,
+                messages: [
+                  ...item.messages,
+                  {
+                    id: crypto.randomUUID(),
+                    role: "assistant",
+                    parts: [{ type: "text", text: localGuideAnswer(context, text) }],
+                    screenLabel: capturedLabel,
+                  },
+                ],
               }
             : item,
         ),

@@ -8,6 +8,8 @@ import { AlertTriangle, CloudSun, ShieldCheck } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { FACILITY_SCENARIOS } from "@/lib/facility-scenarios";
 import {
   Select,
   SelectContent,
@@ -27,6 +29,8 @@ import {
 import { fetchWeather, LOCATIONS, type LocationId } from "@/lib/weather";
 import { Logo } from "@/components/gridchill/Logo";
 import { KpiCards } from "@/components/gridchill/KpiCards";
+import { UtilityValue } from "./UtilityValue";
+import { FormulaDetails } from "./FormulaDetails";
 import { BenchmarkPanel } from "@/components/gridchill/BenchmarkPanel";
 import { FleetChart, RoomCharts } from "@/components/gridchill/RoomChart";
 import { Copilot } from "@/components/gridchill/Copilot";
@@ -53,6 +57,7 @@ export function Dashboard() {
     setPresetId,
   } = useDashboardSession();
   const preset = HUB_PRESETS.find((p) => p.id === presetId);
+  const quickScenario = FACILITY_SCENARIOS.find((p) => p.id === presetId);
   const validHubRoomInput = Number.isSafeInteger(Number(hubRoomInput)) && Number(hubRoomInput) > 0;
 
   const wq = useQuery({
@@ -70,9 +75,18 @@ export function Dashboard() {
     () => simulateDashboard(commodityId, weather, stress),
     [commodityId, weather, stress],
   );
-  const fleet = useMemo(() => simulateFleet(weather, stress), [weather, stress]);
+  const fleetSizeFactor = quickScenario?.fleetSizeFactor ?? 1;
+  const fleet = useMemo(
+    () => simulateFleet(weather, stress, fleetSizeFactor),
+    [weather, stress, fleetSizeFactor],
+  );
   // A preset's size factor only applies to the commodity it was calibrated for.
-  const sizeFactor = preset && preset.commodity === commodityId ? preset.sizeFactor : 1;
+  const sizeFactor =
+    quickScenario?.commodity === commodityId
+      ? quickScenario.hubSizeFactor
+      : preset && preset.commodity === commodityId
+        ? preset.sizeFactor
+        : 1;
   const sizeNote =
     sizeFactor === 1
       ? "identical model rooms"
@@ -86,14 +100,14 @@ export function Dashboard() {
   const summary =
     portal === "operator"
       ? `Whole cold hub at ${locLabel}: ${hubRoomCount} ${commodity.label} ${sizeNote}, not measured site telemetry. Hub totals ${JSON.stringify(hub.kpis)}; hub monthly energy ${JSON.stringify(hub.energy)}. Weather ${weather.live ? "Open-Meteo" : "synthetic Nairobi fallback"}. Per-room exact thermal model: 5-minute steps, second day of two simulated days. ${JSON.stringify({ commodity: room.result.commodity, stressTest: stress, gridchillSafe: room.result.gridchillSafe, fixedTimerBreached: room.result.fixedTimerBreached, rideThroughHours: room.result.rideThroughHours })}`
-      : `Illustrative fleet at ${locLabel}: 60 rooms, 20 identical model rooms per commodity. Stress ${stress}. Each room uses the exact thermal engine with alternating 30-minute shed slots, maximum 120 minutes intentional shedding, and a forecast safety guard. No fleet-specific waves or staggered restart logic. AI rooms breached: ${fleet.breaches}. Metrics: ${JSON.stringify(fleet.kpis)}. Tariff 10.5 KES/kWh 22:00–06:00, 21 otherwise.`;
+      : `Illustrative fleet at ${locLabel}: 60 rooms, 20 identical model rooms per commodity. Stress ${stress}. Each room uses the exact thermal engine with alternating 30-minute shed slots, maximum 120 minutes intentional shedding, and a forecast safety guard. No fleet-specific waves or staggered restart logic. AI rooms breached: ${fleet.breaches}. Utility scenario value: ${JSON.stringify(fleet.accounting.utility)}. Net utility margin at (38-21) KES/relieved peak kWh plus 10.5 KES/additional night kWh, daily times 30. Assumed curtailed supply, not verified utility profit. Operator metrics (distinct from utility value): ${JSON.stringify(fleet.kpis)}.`;
   const fallback = {
     decision: [
       "Pre-cool overnight at 10.5 KES/kWh, then pre-chill again from 16:00 before the evening peak.",
       "Alternate 30-minute shed slots from 18:00–22:00, up to 120 minutes total; cut shedding short when the forecast reaches the safety guard.",
-      `${activeKpis.safe ? "AI stayed within the safe band in this simulation." : "AI breached the safe band — do not dispatch this scenario."} Fixed timer ${activeKpis.fixedTimerBreached ? "breached" : "stayed safe"}. Modelled compressor energy-charge reduction ${fmt(activeKpis.savedPct, 1)}% (KES ${fmt(activeKpis.monthlySavedKes)} over 30 repeated model days), not a whole-facility bill saving.`,
+      `${activeKpis.safe ? "AI stayed within the safe band in this simulation." : "AI breached the safe band — do not dispatch this scenario."} Fixed timer ${activeKpis.fixedTimerBreached ? "breached" : "stayed safe"}. ${portal === "operator" ? `Modelled compressor energy-charge reduction ${fmt(activeKpis.savedPct, 1)}% (KES ${fmt(activeKpis.monthlySavedKes)} over 30 repeated model days), not a whole-facility bill saving.` : `Net utility scenario value KES ${fmt(fleet.accounting.utility.netMonthlyKes)}/month from peak margin relief and additional night sales; not verified KPLC profit.`}`,
     ],
-    alert: `GridChill: ${portal === "operator" ? `${hubRoomCount}-room ${commodity.label} hub` : "60 model rooms"}. Pre-cool 22:00–06:00; guarded rotating shed 18:00–22:00. ${activeKpis.safe ? "Simulated AI safe." : "Safety breach: do not dispatch."} Modelled compressor energy-charge reduction KES ${fmt(activeKpis.monthlySavedKes / 30)}/day, not measured bill savings. Preview only.`,
+    alert: `GridChill: ${portal === "operator" ? `${hubRoomCount}-room ${commodity.label} hub` : "60 model rooms"}. Pre-cool 22:00–06:00; guarded rotating shed 18:00–22:00. ${activeKpis.safe ? "Simulated AI safe." : "Safety breach: do not dispatch."} ${portal === "operator" ? `Modelled compressor energy-charge reduction KES ${fmt(activeKpis.monthlySavedKes / 30)}/day, not measured bill savings.` : `Utility scenario value KES ${fmt(fleet.accounting.utility.netMonthlyKes / 30)}/day, not verified profit.`} Preview only.`,
   };
 
   return (
@@ -150,6 +164,41 @@ export function Dashboard() {
               </span>
             </div>
           </div>
+        </section>
+
+        <section
+          aria-label="Quick facility scenarios"
+          className="rounded-md border border-border bg-card p-4"
+        >
+          <h2 className="text-sm font-semibold">Quick facility scenarios</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {FACILITY_SCENARIOS.map((p) => (
+              <Button
+                key={p.id}
+                variant={presetId === p.id ? "default" : "outline"}
+                aria-pressed={presetId === p.id}
+                onClick={() => {
+                  setPresetId(p.id);
+                  setLoc(p.location);
+                  setCommodityId(p.commodity);
+                  setHubRoomCount(p.rooms);
+                  setHubRoomInput(String(p.rooms));
+                }}
+              >
+                {p.label}
+              </Button>
+            ))}
+            <Button variant="ghost" onClick={() => setPresetId("custom")}>
+              Use unscaled model rooms
+            </Button>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            {quickScenario
+              ? `${quickScenario.rooms}-room reference site · ${quickScenario.referencePeakKw} kW nominal baseline compressor electrical peak on synthetic weather. ${portal === "vpp" ? `The 60-room fleet represents ${60 / quickScenario.rooms} equivalent-size sites (${quickScenario.fleetReferencePeakKw} kW nominal fleet peak), across three commodities.` : "The operator model uses the site's reference room count and commodity."}`
+              : "Choose an illustrative facility size; no real site is connected."}{" "}
+            Size scaling only, not physics calibration. Forecast and stress peaks can differ.
+            Dispatch remains the exact original model, without extra waves or staggered restarts.
+          </p>
         </section>
         <section
           className="gc-safety-banner"
@@ -208,6 +257,8 @@ export function Dashboard() {
                 const id = v as LocationId;
                 setLoc(id);
                 setCommodityId(LOCATIONS[id].commodity);
+                if (quickScenario && quickScenario.commodity !== LOCATIONS[id].commodity)
+                  setPresetId("custom");
               }}
             >
               <SelectTrigger id="location-select" aria-label="Location">
@@ -238,7 +289,11 @@ export function Dashboard() {
               disabled={portal === "vpp"}
               onValueChange={(v) => {
                 setCommodityId(v as CommodityId);
-                if (preset && preset.commodity !== v) setPresetId("custom");
+                if (
+                  (preset && preset.commodity !== v) ||
+                  (quickScenario && quickScenario.commodity !== v)
+                )
+                  setPresetId("custom");
               }}
             >
               <SelectTrigger id="commodity-select" aria-label="Commodity">
@@ -270,6 +325,14 @@ export function Dashboard() {
                   value={presetId}
                   onValueChange={(v) => {
                     setPresetId(v);
+                    const scenario = FACILITY_SCENARIOS.find((p) => p.id === v);
+                    if (scenario) {
+                      setLoc(scenario.location);
+                      setCommodityId(scenario.commodity);
+                      setHubRoomCount(scenario.rooms);
+                      setHubRoomInput(String(scenario.rooms));
+                      return;
+                    }
                     const next = HUB_PRESETS.find((p) => p.id === v);
                     if (!next) return;
                     setCommodityId(next.commodity);
@@ -283,6 +346,11 @@ export function Dashboard() {
                   <SelectContent>
                     <SelectItem value="custom">Custom · model room × room count</SelectItem>
                     {HUB_PRESETS.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                    {FACILITY_SCENARIOS.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {p.label}
                       </SelectItem>
@@ -395,6 +463,7 @@ export function Dashboard() {
               scale={`${hubRoomCount} ${commodity.label.toLowerCase()} ${sizeNote}. Percentage and ride-through are not multiplied.`}
             />
             <BenchmarkPanel preset={preset} commodity={commodityId} hub={hub} stress={stress} />
+            <FormulaDetails accounting={hub.accounting} />
             <FleetChart
               baseline={hub.baseline}
               naive={hub.naive}
@@ -429,13 +498,13 @@ export function Dashboard() {
               />
               <StatusPill label="Dispatch" ok text="30-minute rotating slots · forecast guard" />
             </div>
-            <KpiCards
-              k={fleet.kpis}
-              energy={fleet.energy}
-              scope="WHOLE FLEET · 60 ROOMS · 30-DAY ESTIMATE"
-              scale="20 identical rooms per commodity. Ride-through is the shortest across the three profiles."
+            <UtilityValue accounting={fleet.accounting} kpis={fleet.kpis} />
+            <FleetChart
+              baseline={fleet.baseline}
+              naive={fleet.naive}
+              ai={fleet.ai}
+              note="One modelled day · 60 rooms, 20 per commodity. Original guarded 30-minute pauses; no independent fleet waves or staggered restarts. Load is not forced to a 50% target."
             />
-            <FleetChart baseline={fleet.baseline} naive={fleet.naive} ai={fleet.ai} />
             <p className="gc-fleet-limit">
               Fleet telemetry is simulated. No individual cold-room devices are connected, and
               room-level live status is not available in this prototype.
@@ -452,6 +521,8 @@ export function Dashboard() {
         <footer className="gc-footer border-t border-border pt-4 pb-6 text-sm text-muted-foreground">
           Simulation only · Demo rates: KES 10.5/kWh at 22:00–06:00; KES 21 otherwise. Not a
           verified tariff or full electricity bill.
+          {portal === "vpp" &&
+            " Utility scenario assumptions: customer standard 21.0 KES/kWh (06:00–22:00); off-peak 10.5 (22:00–06:00, 50% ToU discount); avoided thermal/HFO 38.0 (18:00–22:00); curtailed-night geothermal opportunity 10.5 KES/kWh. Not independently verified KPLC rates or costs."}
         </footer>
       </main>
       <ClientOnly>
@@ -467,6 +538,7 @@ export function Dashboard() {
               room,
               hub,
               fleet,
+              quickScenario,
             }),
           )}
           screenLabel={`${portal === "operator" ? `${hubRoomCount}-room hub` : "60-room fleet"} · ${locLabel}${stress ? " · stress test" : ""}`}
