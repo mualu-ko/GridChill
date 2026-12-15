@@ -87,25 +87,21 @@ function Index() {
   };
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-end gap-x-6 gap-y-3 px-4 pt-5">
-          <div className="flex items-center gap-3 pb-3">
+    <div className="gc-app min-h-screen">
+      <header className="gc-header border-b border-border bg-card">
+        <div className="gc-header-inner mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Logo className="h-8 w-8" />
             <div>
-              <p className="font-display text-2xl font-semibold leading-none tracking-tight text-foreground">
-                GridChill
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Cold rooms as a thermal battery for Kenya's grid
-              </p>
+              <p className="gc-brand font-display text-2xl font-semibold leading-none tracking-tight text-foreground">GridChill</p>
+              <p className="mt-1 text-xs text-muted-foreground">THERMAL ENERGY CONTROL · KENYA</p>
             </div>
           </div>
-          <div className="ml-auto flex flex-wrap items-end gap-x-6 gap-y-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
             <div className="pb-2">
               <ThemeToggle />
             </div>
-            <div role="tablist" aria-label="Portal" className="flex gap-6">
+            <div aria-label="Workspace" className="gc-workspace-switch flex gap-1">
               <PortalTab
                 active={portal === "operator"}
                 onClick={() => setPortal("operator")}
@@ -121,15 +117,34 @@ function Index() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
-        <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Where the numbers come from. </span>
-          Weather comes from Open-Meteo when it is available. The room physics and telemetry are
-          simulated.
-        </p>
-        <section className="grid gap-6 rounded-md border border-border bg-card p-5 lg:grid-cols-3">
+      <main className="gc-main mx-auto max-w-7xl space-y-6 px-4 py-6">
+        <section className="gc-intro" aria-labelledby="page-title">
+          <div className="min-w-0">
+            <p className="gc-overline">THERMAL OPERATIONS / KENYA</p>
+            <h1 id="page-title">Cold storage. Smarter load.</h1>
+            <p>Shift refrigeration demand into lower-cost hours while keeping stored goods inside their safe temperature band.</p>
+          </div>
+          <div className="gc-data-provenance" aria-label="Data provenance">
+            <span className="gc-source-mark" aria-hidden="true" />
+            <div><strong>Simulation environment</strong><span>{weather.live ? "Open-Meteo weather · simulated room telemetry" : "Offline weather profile · simulated room telemetry"}</span></div>
+          </div>
+        </section>
+        <section className="gc-safety-banner" role={activeKpis.safe ? "status" : "alert"} aria-live={activeKpis.safe ? "polite" : "assertive"}>
+          <div className={`gc-safety-symbol ${activeKpis.safe ? "is-safe" : "is-critical"}`} aria-hidden="true">
+            {activeKpis.safe ? <ShieldCheck /> : <AlertTriangle />}
+          </div>
+          <div className="gc-safety-copy">
+            <p className="gc-overline">{activeKpis.safe ? "SAFETY CHECK · SIMULATED" : "OPERATOR ATTENTION · SIMULATED"}</p>
+            <h2>{activeKpis.safe ? "AI schedule remains inside the modelled safe band" : "Safety limit breached in this scenario"}</h2>
+            <p>{activeKpis.safe ? "The current GridChill strategy passes the model's commodity temperature constraint. This is not a live equipment confirmation." : "Do not dispatch this scenario. Review the temperature trace and stress-test conditions before considering any operational use."}</p>
+          </div>
+          <div className="gc-safety-reading">
+            {portal === "operator" ? <><strong>{fmt(room.ai.temp[room.ai.temp.length - 1], 1)}°C</strong><span>Modelled room temperature</span><small>{fmt(room.ai.kw[room.ai.kw.length - 1], 1)} kW compressor · {fmt(commodity.hi - room.ai.maxTemp, 1)}°C below safe ceiling</small></> : <><strong>{fleet.breaches}</strong><span>Model rooms breached</span><small>Of 60 illustrative rooms</small></>}
+          </div>
+        </section>
+        <section className="gc-controls grid gap-5 rounded-md border border-border bg-card p-5 lg:grid-cols-3" aria-label="Simulation controls">
           <div className="space-y-2">
-            <Label>Location</Label>
+            <Label htmlFor="location-select">Location</Label>
             <Select
               value={loc}
               onValueChange={(v) => {
@@ -138,7 +153,7 @@ function Index() {
                 setCommodityId(LOCATIONS[id].commodity);
               }}
             >
-              <SelectTrigger aria-label="Location">
+              <SelectTrigger id="location-select" aria-label="Location">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -160,13 +175,13 @@ function Index() {
           </div>
 
           <div className="space-y-2">
-            <Label>Commodity</Label>
+            <Label htmlFor="commodity-select">Commodity</Label>
             <Select
               value={commodityId}
               disabled={portal === "vpp"}
               onValueChange={(v) => setCommodityId(v as CommodityId)}
             >
-              <SelectTrigger aria-label="Commodity">
+              <SelectTrigger id="commodity-select" aria-label="Commodity">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -205,6 +220,10 @@ function Index() {
           </div>
         </section>
 
+        <div className="gc-section-heading">
+          <div><h2>{portal === "operator" ? "Room performance" : "Fleet performance"}</h2><p>{portal === "operator" ? "Compare the thermal response and electrical demand of three control strategies." : "Illustrative aggregation of 60 model rooms across three commodity profiles."}</p></div>
+          <span className="gc-model-label">MODEL OUTPUT · NOT LIVE CONTROL</span>
+        </div>
         {portal === "operator" ? (
           <>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -228,11 +247,11 @@ function Index() {
                 text={`${room.ai.breach ? "SAFETY BREACH" : "safe"} · max ${fmt(room.ai.maxTemp, 1)}°C`}
               />
             </div>
-            <RoomCharts c={commodity} base={room.base} timer={room.timer} ai={room.ai} />
             <KpiCards
               k={room.kpis}
-              scale={`One fixed-spec ${commodity.label.toLowerCase()} model room`}
+              scale={`One fixed-spec ${commodity.label.toLowerCase()} model room · simulated tariff and COP`}
             />
+            <RoomCharts c={commodity} base={room.base} timer={room.timer} ai={room.ai} />
           </>
         ) : (
           <>
@@ -247,14 +266,15 @@ function Index() {
               />
               <StatusPill label="Dispatch" ok text="30-minute rotating slots · forecast guard" />
             </div>
+            <KpiCards k={fleet.kpis} scale="Aggregated across 60 illustrative model rooms · 20 per commodity" />
             <FleetChart baseline={fleet.baseline} naive={fleet.naive} ai={fleet.ai} />
-            <KpiCards k={fleet.kpis} scale="Aggregated across 60 rooms" />
+            <p className="gc-fleet-limit">Fleet telemetry is simulated. No individual cold-room devices are connected, and room-level live status is not available in this prototype.</p>
           </>
         )}
 
         <Copilot key={summary} summary={summary} fallback={fallback} />
 
-        <footer className="border-t border-border pt-4 pb-6 text-sm text-muted-foreground">
+        <footer className="gc-footer border-t border-border pt-4 pb-6 text-sm text-muted-foreground">
           Built to complement Kenya Power's 360 MW evening battery tender and to absorb curtailed
           night geothermal power. Tariffs: 10.5 KES/kWh from 10 PM to 6 AM, 21.0 KES/kWh otherwise.
         </footer>
@@ -274,10 +294,10 @@ function PortalTab({
 }) {
   return (
     <button
-      role="tab"
-      aria-selected={active}
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
-      className={`-mb-px border-b-2 pb-3 text-sm font-medium transition-colors ${active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+      className={`gc-workspace-tab min-h-11 rounded-sm px-3 text-sm font-medium transition-colors ${active ? "is-active" : "text-muted-foreground hover:text-foreground"}`}
     >
       {label}
     </button>
@@ -287,7 +307,7 @@ function PortalTab({
 function StatusPill({ label, ok, text }: { label: string; ok: boolean; text: string }) {
   return (
     <div
-      className={`flex items-center gap-2 text-sm ${ok ? "text-foreground" : "font-semibold text-destructive"}`}
+      className={`gc-status-line flex items-center gap-2 text-sm ${ok ? "text-foreground" : "font-semibold text-destructive"}`}
     >
       {ok ? (
         <ShieldCheck className="h-4 w-4 text-primary" />
