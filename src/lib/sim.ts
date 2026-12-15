@@ -31,6 +31,26 @@ export function simulateDashboard(id: CommodityId, weather: Weather, stress: boo
   const ai = modeRun(result.modes.gridchill);
   return { result, base, timer: modeRun(result.modes.fixedTimer), ai, kpis: kpis(result), energy: energyImpact(base, ai) };
 }
+/** Illustrative hub of identical selected-commodity rooms; physics stays unchanged. */
+export function aggregateHub(room: ReturnType<typeof simulateDashboard>, roomCount: number) {
+  if (!Number.isSafeInteger(roomCount) || roomCount < 1) throw new Error("Room count must be a positive whole number");
+  return {
+    roomCount,
+    baseline: room.base.kw.map(kw => kw * roomCount),
+    naive: room.timer.kw.map(kw => kw * roomCount),
+    ai: room.ai.kw.map(kw => kw * roomCount),
+    energy: energyImpact(
+      { kwh: room.base.kwh * roomCount, cost: room.base.cost * roomCount },
+      { kwh: room.ai.kwh * roomCount, cost: room.ai.cost * roomCount },
+    ),
+    kpis: {
+      ...room.kpis,
+      monthlySavedKes: room.kpis.monthlySavedKes * roomCount,
+      eveningKwShed: room.kpis.eveningKwShed * roomCount,
+      nightThermalKwh: room.kpis.nightThermalKwh * roomCount,
+    },
+  };
+}
 /** Illustrative fleet: 20 identical model rooms per commodity; no extra dispatch logic. */
 export function simulateFleet(weather: Weather, stress: boolean) {
   const rooms = (Object.keys(COMMODITIES) as CommodityId[]).map(id => simulateDashboard(id, weather, stress));

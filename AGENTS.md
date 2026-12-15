@@ -30,10 +30,11 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- All room physics uses the unchanged `src/lib/gridchill/simulator.ts`; `src/lib/sim.ts` only adapts output and aggregates 20 rooms per commodity — preserves exact supplied calculations.
+- All room physics uses the unchanged `src/lib/gridchill/simulator.ts`; `src/lib/sim.ts` only adapts output, aggregates declared identical rooms for a cold hub and 20 rooms per commodity for the VPP — preserves exact supplied calculations.
 - Weather is fetched client-side from Open-Meteo (`src/lib/weather.ts`) with a synthetic fallback — no key needed, app works offline.
 - AI copilot runs through `src/lib/copilot.functions.ts` (Lovable AI Gateway, streamed on server) and only on the "Refresh AI Analysis" click, to avoid spending credits on every control change.
 - App defaults to dark and offers a persisted light/dark switch: light tokens in `:root`, dark tokens in `.dark`, and the user's choice in `localStorage`.
 - AI calls run only in server functions (`*.functions.ts` + `*.server.ts`), never Supabase Edge Functions. The copilot uses the Lovable AI Gateway SDK; the GridChill briefing (`src/lib/gridchill/briefing.server.ts`) calls Anthropic directly with the `ANTHROPIC_API_KEY` secret — owner chose to bill briefings to their own Anthropic account.
 - Dashboard controls and dispatch explanations must reflect only inputs and schedules supported by the exact engine; do not imply extra fleet waves, rating scaling or staggered restarts.
 - Financial presentation uses `src/lib/energy-impact.ts` to extrapolate compressor-only model energy and costs; never calibrate the physics or claim whole-facility savings from research benchmarks, because no site measurements validate them.
+- Operator totals use `aggregateHub` and a declared room count; representative room charts remain separate, and percentage savings, safety and ride-through are not multiplied because these are not additive quantities.

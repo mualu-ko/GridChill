@@ -148,10 +148,14 @@ export function FleetChart({
   baseline,
   naive,
   ai,
+  title = "Aggregate load of 60 cold rooms (kW)",
+  note = "20 identical model rooms per commodity; alternating 30-min shed slots with forecast safety guards",
 }: {
   baseline: number[];
   naive: number[];
   ai: number[];
+  title?: string;
+  note?: string;
 }) {
   const data = Array.from({ length: STEPS }, (_, i) => ({
     t: stepLabel(i),
@@ -161,8 +165,8 @@ export function FleetChart({
   }));
   return (
     <ChartCard
-      title="Aggregate load of 60 cold rooms (kW)"
-      note="20 identical model rooms per commodity; alternating 30-min shed slots with forecast safety guards"
+      title={title}
+      note={note}
     >
       <ComposedChart data={data}>
         <CartesianGrid stroke="var(--border)" vertical={false} />

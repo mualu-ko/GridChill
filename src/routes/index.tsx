@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, CloudSun, ShieldCheck } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -16,6 +17,7 @@ import {
   fallbackWeather,
   simulateFleet,
   simulateDashboard,
+  aggregateHub,
   type CommodityId,
 } from "@/lib/sim";
 import { fetchWeather, LOCATIONS, type LocationId } from "@/lib/weather";
@@ -54,6 +56,9 @@ function Index() {
   const [loc, setLoc] = useState<LocationId>("naivasha");
   const [commodityId, setCommodityId] = useState<CommodityId>("cut_roses");
   const [stress, setStress] = useState(false);
+  const [hubRoomCount, setHubRoomCount] = useState(10);
+  const [hubRoomInput, setHubRoomInput] = useState("10");
+  const validHubRoomInput = Number.isSafeInteger(Number(hubRoomInput)) && Number(hubRoomInput) > 0;
 
   const wq = useQuery({
     queryKey: ["weather", loc],
@@ -71,11 +76,12 @@ function Index() {
     [commodityId, weather, stress],
   );
   const fleet = useMemo(() => simulateFleet(weather, stress), [weather, stress]);
+  const hub = useMemo(() => aggregateHub(room, hubRoomCount), [room, hubRoomCount]);
   const locLabel = LOCATIONS[loc].label;
-  const activeKpis = portal === "operator" ? room.kpis : fleet.kpis;
+  const activeKpis = portal === "operator" ? hub.kpis : fleet.kpis;
   const summary =
     portal === "operator"
-      ? `Single room at ${locLabel}. Weather ${weather.live ? "Open-Meteo" : "synthetic Nairobi fallback"}. Exact thermal model: 5-minute steps, second day of two simulated days. ${JSON.stringify({ commodity: room.result.commodity, stressTest: stress, savings: room.result.savings, gridchillSafe: room.result.gridchillSafe, fixedTimerBreached: room.result.fixedTimerBreached, eveningKwShifted: room.result.eveningKwShifted, rideThroughHours: room.result.rideThroughHours, modes: Object.fromEntries(Object.entries(room.result.modes).map(([id, { tempTraceC: _t, powerTraceKw: _p, ...metrics }]) => [id, metrics])) })}`
+      ? `Whole cold hub at ${locLabel}: ${hubRoomCount} identical ${commodity.label} model rooms, not measured site telemetry. Hub totals ${JSON.stringify(hub.kpis)}; hub monthly energy ${JSON.stringify(hub.energy)}. Weather ${weather.live ? "Open-Meteo" : "synthetic Nairobi fallback"}. Per-room exact thermal model: 5-minute steps, second day of two simulated days. ${JSON.stringify({ commodity: room.result.commodity, stressTest: stress, gridchillSafe: room.result.gridchillSafe, fixedTimerBreached: room.result.fixedTimerBreached, rideThroughHours: room.result.rideThroughHours })}`
       : `Illustrative fleet at ${locLabel}: 60 rooms, 20 identical model rooms per commodity. Stress ${stress}. Each room uses the exact thermal engine with alternating 30-minute shed slots, maximum 120 minutes intentional shedding, and a forecast safety guard. No fleet-specific waves or staggered restart logic. AI rooms breached: ${fleet.breaches}. Metrics: ${JSON.stringify(fleet.kpis)}. Tariff 10.5 KES/kWh 22:00–06:00, 21 otherwise.`;
   const fallback = {
     decision: [
@@ -83,7 +89,7 @@ function Index() {
       "Alternate 30-minute shed slots from 18:00–22:00, up to 120 minutes total; cut shedding short when the forecast reaches the safety guard.",
       `${activeKpis.safe ? "AI stayed within the safe band in this simulation." : "AI breached the safe band — do not dispatch this scenario."} Fixed timer ${activeKpis.fixedTimerBreached ? "breached" : "stayed safe"}. Modelled compressor energy-charge reduction ${fmt(activeKpis.savedPct, 1)}% (KES ${fmt(activeKpis.monthlySavedKes)} over 30 repeated model days), not a whole-facility bill saving.`,
     ],
-    alert: `GridChill: ${portal === "operator" ? commodity.label : "60 model rooms"}. Pre-cool 22:00–06:00; guarded rotating shed 18:00–22:00. ${activeKpis.safe ? "Simulated AI safe." : "Safety breach: do not dispatch."} Modelled compressor energy-charge reduction KES ${fmt(activeKpis.monthlySavedKes / 30)}/day, not measured bill savings. Preview only.`,
+    alert: `GridChill: ${portal === "operator" ? `${hubRoomCount}-room ${commodity.label} hub` : "60 model rooms"}. Pre-cool 22:00–06:00; guarded rotating shed 18:00–22:00. ${activeKpis.safe ? "Simulated AI safe." : "Safety breach: do not dispatch."} Modelled compressor energy-charge reduction KES ${fmt(activeKpis.monthlySavedKes / 30)}/day, not measured bill savings. Preview only.`,
   };
 
   return (
@@ -139,7 +145,7 @@ function Index() {
             <p>{activeKpis.safe ? "The current GridChill strategy passes the model's commodity temperature constraint. This is not a live equipment confirmation." : "Do not dispatch this scenario. Review the temperature trace and stress-test conditions before considering any operational use."}</p>
           </div>
           <div className="gc-safety-reading">
-            {portal === "operator" ? <><strong>{fmt(room.ai.temp[room.ai.temp.length - 1] ?? 0, 1)}°C</strong><span>Modelled room temperature</span><small>{fmt(room.ai.kw[room.ai.kw.length - 1] ?? 0, 1)} kW compressor · {fmt(commodity.hi - room.ai.maxTemp, 1)}°C below safe ceiling</small></> : <><strong>{fleet.breaches}</strong><span>Model rooms breached</span><small>Of 60 illustrative rooms</small></>}
+            {portal === "operator" ? <><strong>{fmt(room.ai.temp[room.ai.temp.length - 1] ?? 0, 1)}°C</strong><span>Representative room temperature</span><small>{fmt(hub.ai[hub.ai.length - 1] ?? 0, 1)} kW whole-hub compressors · {hubRoomCount} identical model rooms</small></> : <><strong>{fleet.breaches}</strong><span>Model rooms breached</span><small>Of 60 illustrative rooms</small></>}
           </div>
         </section>
         <section className="gc-controls grid gap-5 rounded-md border border-border bg-card p-5 lg:grid-cols-3" aria-label="Simulation controls">
@@ -206,6 +212,16 @@ function Index() {
           </div>
 
           <div className="space-y-4">
+            {portal === "operator" && <div className="space-y-2">
+              <Label htmlFor="hub-room-count">Cold rooms in this hub</Label>
+              <Input id="hub-room-count" type="number" min={1} step={1} value={hubRoomInput} aria-invalid={!validHubRoomInput} aria-describedby="hub-room-help" onChange={e => {
+                setHubRoomInput(e.currentTarget.value);
+                const value = e.currentTarget.valueAsNumber;
+                if (Number.isSafeInteger(value) && value > 0) setHubRoomCount(value);
+              }} />
+              {!validHubRoomInput && <p className="text-xs text-destructive" role="alert">Enter a positive whole number. Totals still show the last valid count of {hubRoomCount} rooms.</p>}
+              <p id="hub-room-help" className="text-xs text-muted-foreground">Illustrative room count, initially 10 as chosen from your research's 6–10-room range. All rooms use the selected commodity and identical model specifications; no measured hub is connected.</p>
+            </div>}
             <p className="text-sm text-muted-foreground">
               Fixed model specifications · 5-minute steps · second simulated day. Cooling capacity:{" "}
               {portal === "operator" ? room.result.commodity.maxCoolingKw : "14–20"} kW thermal;
@@ -221,7 +237,7 @@ function Index() {
         </section>
 
         <div className="gc-section-heading">
-          <div><h2>{portal === "operator" ? "Room performance" : "Fleet performance"}</h2><p>{portal === "operator" ? "Compare the thermal response and electrical demand of three control strategies." : "Illustrative aggregation of 60 model rooms across three commodity profiles."}</p></div>
+          <div><h2>{portal === "operator" ? "Whole cold hub performance" : "Fleet performance"}</h2><p>{portal === "operator" ? `${hubRoomCount} ${commodity.label.toLowerCase()} model rooms · whole-hub refrigeration totals, with representative room detail below.` : "Illustrative aggregation of 60 model rooms across three commodity profiles."}</p></div>
           <span className="gc-model-label">MODEL OUTPUT · NOT LIVE CONTROL</span>
         </div>
         {portal === "operator" ? (
@@ -248,10 +264,16 @@ function Index() {
               />
             </div>
             <KpiCards
-              k={room.kpis}
-              energy={room.energy}
-              scale={`One fixed-spec ${commodity.label.toLowerCase()} model room · simulated tariff and COP`}
+              k={hub.kpis}
+              energy={hub.energy}
+              scope={`WHOLE COLD HUB · ${hubRoomCount} ROOMS`}
+              scale={`Whole-hub totals = ${hubRoomCount} identical ${commodity.label.toLowerCase()} model rooms. KES, kWh and kW add across rooms; savings percentage and ride-through do not multiply.`}
             />
+            <FleetChart baseline={hub.baseline} naive={hub.naive} ai={hub.ai} title={`Whole-hub compressor load · ${hubRoomCount} rooms (kW)`} note="Sum of identical model-room loads; no diversity, staggered restarts or additional dispatch logic." />
+            <section className="rounded-md border border-border bg-card p-4" aria-label="Per-room comparison">
+              <h3 className="text-base font-semibold">Representative room detail</h3>
+              <p className="mt-2 text-sm text-muted-foreground">One {commodity.label.toLowerCase()} model room: KES {fmt(room.kpis.monthlySavedKes)} modelled reduction over 30 days. Whole hub: KES {fmt(hub.kpis.monthlySavedKes)} across {hubRoomCount} rooms. The temperature and power charts below show this single representative room.</p>
+            </section>
             <RoomCharts c={commodity} base={room.base} timer={room.timer} ai={room.ai} />
           </>
         ) : (

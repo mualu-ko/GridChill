@@ -1,4 +1,4 @@
 # Current tasks
-- [x] Clarify compressor-only financial scope and expose baseline/AI monthly energy on both portals.
-- [x] Verify energy arithmetic, unchanged engine parity and both portals in the browser.
-- [x] Explain benchmark inconsistencies and the distinction between model energy charges and real facility bills in chat.
+- [x] Add whole-hub compressor totals, room-count control and separate representative room detail to the operator side.
+- [x] Use the owner's chosen 10-room initial hub example.
+- [x] Verify room-count aggregation, hub charts, mobile layout and unchanged VPP reporting.

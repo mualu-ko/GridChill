@@ -2,7 +2,7 @@ import type { Kpis } from "@/lib/sim";
 import type { EnergyImpact } from "@/lib/energy-impact";
 import { fmt } from "./format";
 
-export function KpiCards({ k, scale, energy }: { k: Kpis; scale: string; energy: EnergyImpact }) {
+export function KpiCards({ k, scale, energy, scope }: { k: Kpis; scale: string; energy: EnergyImpact; scope?: string }) {
   const supporting = [
     { label: "Evening demand shifted", value: `${fmt(k.eveningKwShed, 1)} kW`, detail: "Average load removed across 18:00–22:00" },
     { label: "Thermal energy banked", value: `${fmt(k.nightThermalKwh, 1)} kWhₜₕ`, detail: "Stored cooling at 05:55 versus baseline; not electrical energy" },
@@ -13,6 +13,7 @@ export function KpiCards({ k, scale, energy }: { k: Kpis; scale: string; energy:
     <section className="gc-kpi-section" aria-label="Modelled energy results">
       <div className="gc-lead-kpi">
         <div>
+          {scope && <p className="mb-2 text-sm font-semibold text-primary">{scope}</p>}
           <p className="gc-overline">MODELLED COMPRESSOR ENERGY-CHARGE REDUCTION</p>
           <p className="gc-lead-value">KES {fmt(k.monthlySavedKes)}</p>
           <p className="gc-lead-context">{fmt(k.savedPct, 1)}% versus a thermostat available 24/7—not a compressor running continuously. This is a 30-day extrapolation, not a predicted customer bill.</p>
