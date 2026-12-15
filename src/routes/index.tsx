@@ -24,6 +24,7 @@ import {
 import { fetchWeather, LOCATIONS, type LocationId } from "@/lib/weather";
 import { Logo } from "@/components/gridchill/Logo";
 import { KpiCards } from "@/components/gridchill/KpiCards";
+import { BenchmarkPanel } from "@/components/gridchill/BenchmarkPanel";
 import { FleetChart, RoomCharts } from "@/components/gridchill/RoomChart";
 import { Copilot } from "@/components/gridchill/Copilot";
 import { ThemeToggle } from "@/components/gridchill/ThemeToggle";
@@ -295,6 +296,7 @@ function Index() {
               scope={`WHOLE COLD HUB · ${hubRoomCount} ROOMS`}
               scale={`Whole-hub totals = ${hubRoomCount} ${commodity.label.toLowerCase()} ${sizeNote}. KES, kWh and kW add across rooms; savings percentage and ride-through do not multiply.`}
             />
+            <BenchmarkPanel preset={preset} commodity={commodityId} hub={hub} stress={stress} />
             <FleetChart baseline={hub.baseline} naive={hub.naive} ai={hub.ai} title={`Whole-hub compressor load · ${hubRoomCount} rooms (kW)`} note="Sum of scaled model-room loads; no diversity, staggered restarts or additional dispatch logic." />
             <section className="rounded-md border border-border bg-card p-4" aria-label="Per-room comparison">
               <h3 className="text-base font-semibold">Representative room detail</h3>
