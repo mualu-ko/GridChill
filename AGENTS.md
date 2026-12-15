@@ -44,3 +44,4 @@ use the editor.
 - The floating guide uses AI Elements and `dashboard-chat.functions.ts` / `dashboard-chat.server.ts` with the owner's Anthropic key; capture `dashboardContext` on each Send from displayed cards and traces, because replies must reflect current settings without conflating grouped and unscaled room data.
 - Period labels distinguish 30-day extrapolated charges/energy, daily 5-minute charts, and time-specific thermal energy/ride-through; the reported simulation day follows warm-up, because estimates must not imply measured or yearly results.
 - Short Sonnet 5.5 helper and briefing calls use `thinking.type: between_tools` with their existing output budget, because up-front reasoning can consume the entire budget without producing visible text.
+- The dashboard guide returns a validated scope decision and answer; out-of-scope decisions receive a fixed app-only exit and malformed decisions fail closed, to avoid displaying unchecked general-purpose replies.

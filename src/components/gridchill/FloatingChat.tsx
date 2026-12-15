@@ -155,7 +155,7 @@ export function FloatingChat({ context, screenLabel }: { context: string; screen
             <Logo className="h-6 w-6 shrink-0" />
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold">GridChill guide</h2>
-              <p className="text-xs text-muted-foreground">Explains the current screen</p>
+              <p className="text-xs text-muted-foreground">GridChill questions only</p>
             </div>
             <Button
               type="button"
