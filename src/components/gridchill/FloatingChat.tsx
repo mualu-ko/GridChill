@@ -196,8 +196,8 @@ export function FloatingChat({ context, screenLabel }: { context: string; screen
               {!thread?.messages.length && (
                 <div className="space-y-3 text-sm">
                   <p>
-                    Ask what a number or graph means. I use this screen’s settings and simulated
-                    results.
+                    Ask why GridChill helps, how to use it, or how the model works. I can explain
+                    simply or technically, using this screen’s results when relevant.
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Separate conversations are temporary and disappear on reload.
@@ -267,7 +267,7 @@ export function FloatingChat({ context, screenLabel }: { context: string; screen
               <PromptInputTextarea
                 ref={textarea}
                 aria-label="Ask about this screen"
-                placeholder="What does this number mean?"
+                placeholder="Ask about GridChill — simple or technical"
                 maxLength={1500}
                 value={draft}
                 onChange={(event) => setDraft(event.currentTarget.value)}
