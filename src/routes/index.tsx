@@ -18,6 +18,7 @@ import {
   simulateFleet,
   simulateDashboard,
   aggregateHub,
+  HUB_PRESETS,
   type CommodityId,
 } from "@/lib/sim";
 import { fetchWeather, LOCATIONS, type LocationId } from "@/lib/weather";
@@ -58,6 +59,8 @@ function Index() {
   const [stress, setStress] = useState(false);
   const [hubRoomCount, setHubRoomCount] = useState(10);
   const [hubRoomInput, setHubRoomInput] = useState("10");
+  const [presetId, setPresetId] = useState("custom");
+  const preset = HUB_PRESETS.find((p) => p.id === presetId);
   const validHubRoomInput = Number.isSafeInteger(Number(hubRoomInput)) && Number(hubRoomInput) > 0;
 
   const wq = useQuery({
@@ -76,12 +79,15 @@ function Index() {
     [commodityId, weather, stress],
   );
   const fleet = useMemo(() => simulateFleet(weather, stress), [weather, stress]);
-  const hub = useMemo(() => aggregateHub(room, hubRoomCount), [room, hubRoomCount]);
+  // A preset's size factor only applies to the commodity it was calibrated for.
+  const sizeFactor = preset && preset.commodity === commodityId ? preset.sizeFactor : 1;
+  const sizeNote = sizeFactor === 1 ? "identical model rooms" : `model rooms, each ${fmt(sizeFactor, 1)}× the model room's floor area`;
+  const hub = useMemo(() => aggregateHub(room, hubRoomCount, sizeFactor), [room, hubRoomCount, sizeFactor]);
   const locLabel = LOCATIONS[loc].label;
   const activeKpis = portal === "operator" ? hub.kpis : fleet.kpis;
   const summary =
     portal === "operator"
-      ? `Whole cold hub at ${locLabel}: ${hubRoomCount} identical ${commodity.label} model rooms, not measured site telemetry. Hub totals ${JSON.stringify(hub.kpis)}; hub monthly energy ${JSON.stringify(hub.energy)}. Weather ${weather.live ? "Open-Meteo" : "synthetic Nairobi fallback"}. Per-room exact thermal model: 5-minute steps, second day of two simulated days. ${JSON.stringify({ commodity: room.result.commodity, stressTest: stress, gridchillSafe: room.result.gridchillSafe, fixedTimerBreached: room.result.fixedTimerBreached, rideThroughHours: room.result.rideThroughHours })}`
+      ? `Whole cold hub at ${locLabel}: ${hubRoomCount} ${commodity.label} ${sizeNote}, not measured site telemetry. Hub totals ${JSON.stringify(hub.kpis)}; hub monthly energy ${JSON.stringify(hub.energy)}. Weather ${weather.live ? "Open-Meteo" : "synthetic Nairobi fallback"}. Per-room exact thermal model: 5-minute steps, second day of two simulated days. ${JSON.stringify({ commodity: room.result.commodity, stressTest: stress, gridchillSafe: room.result.gridchillSafe, fixedTimerBreached: room.result.fixedTimerBreached, rideThroughHours: room.result.rideThroughHours })}`
       : `Illustrative fleet at ${locLabel}: 60 rooms, 20 identical model rooms per commodity. Stress ${stress}. Each room uses the exact thermal engine with alternating 30-minute shed slots, maximum 120 minutes intentional shedding, and a forecast safety guard. No fleet-specific waves or staggered restart logic. AI rooms breached: ${fleet.breaches}. Metrics: ${JSON.stringify(fleet.kpis)}. Tariff 10.5 KES/kWh 22:00–06:00, 21 otherwise.`;
   const fallback = {
     decision: [
@@ -145,7 +151,7 @@ function Index() {
             <p>{activeKpis.safe ? "The current GridChill strategy passes the model's commodity temperature constraint. This is not a live equipment confirmation." : "Do not dispatch this scenario. Review the temperature trace and stress-test conditions before considering any operational use."}</p>
           </div>
           <div className="gc-safety-reading">
-            {portal === "operator" ? <><strong>{fmt(room.ai.temp[room.ai.temp.length - 1] ?? 0, 1)}°C</strong><span>Representative room temperature</span><small>{fmt(hub.ai[hub.ai.length - 1] ?? 0, 1)} kW whole-hub compressors · {hubRoomCount} identical model rooms</small></> : <><strong>{fleet.breaches}</strong><span>Model rooms breached</span><small>Of 60 illustrative rooms</small></>}
+            {portal === "operator" ? <><strong>{fmt(room.ai.temp[room.ai.temp.length - 1] ?? 0, 1)}°C</strong><span>Representative room temperature</span><small>{fmt(hub.ai[hub.ai.length - 1] ?? 0, 1)} kW whole-hub compressors · {hubRoomCount} {sizeNote}</small></> : <><strong>{fleet.breaches}</strong><span>Model rooms breached</span><small>Of 60 illustrative rooms</small></>}
           </div>
         </section>
         <section className="gc-controls grid gap-5 rounded-md border border-border bg-card p-5 lg:grid-cols-3" aria-label="Simulation controls">
@@ -185,7 +191,7 @@ function Index() {
             <Select
               value={commodityId}
               disabled={portal === "vpp"}
-              onValueChange={(v) => setCommodityId(v as CommodityId)}
+              onValueChange={(v) => { setCommodityId(v as CommodityId); if (preset && preset.commodity !== v) setPresetId("custom"); }}
             >
               <SelectTrigger id="commodity-select" aria-label="Commodity">
                 <SelectValue />
@@ -213,6 +219,26 @@ function Index() {
 
           <div className="space-y-4">
             {portal === "operator" && <div className="space-y-2">
+              <Label>Facility size</Label>
+              <Select value={presetId} onValueChange={(v) => {
+                setPresetId(v);
+                const next = HUB_PRESETS.find((p) => p.id === v);
+                if (!next) return;
+                setCommodityId(next.commodity);
+                setHubRoomCount(next.rooms);
+                setHubRoomInput(String(next.rooms));
+              }}>
+                <SelectTrigger aria-label="Facility size"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="custom">Custom · model room × room count</SelectItem>
+                  {HUB_PRESETS.map((p) => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {preset && sizeFactor !== 1 && (
+                <p className="text-xs text-muted-foreground">
+                  Published benchmark: {fmt(preset.benchmarkKwh[0])}{preset.benchmarkKwh[0] !== preset.benchmarkKwh[1] ? `–${fmt(preset.benchmarkKwh[1])}` : ""} kWh/month ({preset.source}). Each room is the model room scaled {fmt(sizeFactor, 1)}× in floor area so modelled baseline energy sits mid-range. This is a linear size scaling, not a site calibration.
+                </p>
+              )}
               <Label htmlFor="hub-room-count">Cold rooms in this hub</Label>
               <Input id="hub-room-count" type="number" min={1} step={1} value={hubRoomInput} aria-invalid={!validHubRoomInput} aria-describedby="hub-room-help" onChange={e => {
                 setHubRoomInput(e.currentTarget.value);
@@ -220,7 +246,7 @@ function Index() {
                 if (Number.isSafeInteger(value) && value > 0) setHubRoomCount(value);
               }} />
               {!validHubRoomInput && <p className="text-xs text-destructive" role="alert">Enter a positive whole number. Totals still show the last valid count of {hubRoomCount} rooms.</p>}
-              <p id="hub-room-help" className="text-xs text-muted-foreground">Illustrative room count, initially 10 as chosen from your research's 6–10-room range. All rooms use the selected commodity and identical model specifications; no measured hub is connected.</p>
+              <p id="hub-room-help" className="text-xs text-muted-foreground">Illustrative room count, initially 10 as chosen from your research's 6–10-room range. All rooms use the selected commodity and the same model specification, scaled by the facility size above; no measured hub is connected.</p>
             </div>}
             <p className="text-sm text-muted-foreground">
               Fixed model specifications · 5-minute steps · second simulated day. Cooling capacity:{" "}
@@ -237,7 +263,7 @@ function Index() {
         </section>
 
         <div className="gc-section-heading">
-          <div><h2>{portal === "operator" ? "Whole cold hub performance" : "Fleet performance"}</h2><p>{portal === "operator" ? `${hubRoomCount} ${commodity.label.toLowerCase()} model rooms · whole-hub refrigeration totals, with representative room detail below.` : "Illustrative aggregation of 60 model rooms across three commodity profiles."}</p></div>
+          <div><h2>{portal === "operator" ? "Whole cold hub performance" : "Fleet performance"}</h2><p>{portal === "operator" ? `${hubRoomCount} ${commodity.label.toLowerCase()} ${sizeNote} · whole-hub refrigeration totals, with representative room detail below.` : "Illustrative aggregation of 60 model rooms across three commodity profiles."}</p></div>
           <span className="gc-model-label">MODEL OUTPUT · NOT LIVE CONTROL</span>
         </div>
         {portal === "operator" ? (
@@ -267,9 +293,9 @@ function Index() {
               k={hub.kpis}
               energy={hub.energy}
               scope={`WHOLE COLD HUB · ${hubRoomCount} ROOMS`}
-              scale={`Whole-hub totals = ${hubRoomCount} identical ${commodity.label.toLowerCase()} model rooms. KES, kWh and kW add across rooms; savings percentage and ride-through do not multiply.`}
+              scale={`Whole-hub totals = ${hubRoomCount} ${commodity.label.toLowerCase()} ${sizeNote}. KES, kWh and kW add across rooms; savings percentage and ride-through do not multiply.`}
             />
-            <FleetChart baseline={hub.baseline} naive={hub.naive} ai={hub.ai} title={`Whole-hub compressor load · ${hubRoomCount} rooms (kW)`} note="Sum of identical model-room loads; no diversity, staggered restarts or additional dispatch logic." />
+            <FleetChart baseline={hub.baseline} naive={hub.naive} ai={hub.ai} title={`Whole-hub compressor load · ${hubRoomCount} rooms (kW)`} note="Sum of scaled model-room loads; no diversity, staggered restarts or additional dispatch logic." />
             <section className="rounded-md border border-border bg-card p-4" aria-label="Per-room comparison">
               <h3 className="text-base font-semibold">Representative room detail</h3>
               <p className="mt-2 text-sm text-muted-foreground">One {commodity.label.toLowerCase()} model room: KES {fmt(room.kpis.monthlySavedKes)} modelled reduction over 30 days. Whole hub: KES {fmt(hub.kpis.monthlySavedKes)} across {hubRoomCount} rooms. The temperature and power charts below show this single representative room.</p>

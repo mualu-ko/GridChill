@@ -31,23 +31,58 @@ export function simulateDashboard(id: CommodityId, weather: Weather, stress: boo
   const ai = modeRun(result.modes.gridchill);
   return { result, base, timer: modeRun(result.modes.fixedTimer), ai, kpis: kpis(result), energy: energyImpact(base, ai) };
 }
-/** Illustrative hub of identical selected-commodity rooms; physics stays unchanged. */
-export function aggregateHub(room: ReturnType<typeof simulateDashboard>, roomCount: number) {
+/**
+ * Facility-size presets drawn from published Kenyan and global cold-room benchmarks.
+ * `sizeFactor` is a linear floor-area multiplier on the same model room (UA, thermal mass,
+ * capacity and door load all scale together, so kWh, kW and KES scale exactly and the
+ * temperatures, savings % and ride-through do not change). It is chosen so the modelled
+ * normal-day baseline sits at the middle of the published range. It is not site-calibrated.
+ */
+export interface HubPreset {
+  id: string;
+  label: string;
+  commodity: CommodityId;
+  rooms: number;
+  /** Published monthly kWh range for the whole facility, and the point targeted. */
+  benchmarkKwh: [number, number];
+  targetKwh: number;
+  source: string;
+}
+const PRESET_DEFS: Omit<HubPreset, "id">[] = [
+  { label: "Small chiller · 13–40 m² · +2 to +5°C", commodity: "cut_roses", rooms: 1, benchmarkKwh: [90, 350], targetKwh: 220, source: "Published room benchmark" },
+  { label: "Medium chiller · 100 m² · +5°C", commodity: "hass_avocado", rooms: 1, benchmarkKwh: [500, 800], targetKwh: 650, source: "Published room benchmark" },
+  { label: "Medium-small freezer · 40 m² · −18°C", commodity: "frozen_meat", rooms: 1, benchmarkKwh: [600, 900], targetKwh: 750, source: "Published room benchmark" },
+  { label: "Medium freezer · 100 m² · −18°C", commodity: "frozen_meat", rooms: 1, benchmarkKwh: [1400, 2200], targetKwh: 1800, source: "Published room benchmark" },
+  { label: "Large freezer · 500 m² · −18°C", commodity: "frozen_meat", rooms: 1, benchmarkKwh: [6000, 10000], targetKwh: 8000, source: "Published room benchmark" },
+  { label: "Nairobi airport cargo hub · +4 to +8°C", commodity: "hass_avocado", rooms: 1, benchmarkKwh: [17650, 17650], targetKwh: 17650, source: "Mount Kenya University study: 588.4 kWh/day" },
+  { label: "Multi-room packhouse hub · 8 rooms", commodity: "cut_roses", rooms: 8, benchmarkKwh: [45000, 110000], targetKwh: 75000, source: "Published hub benchmark: 6–10 rooms" },
+];
+function presetFactor(def: Omit<HubPreset, "id">) {
+  const baseDay = simulate({ commodity: IDS[def.commodity], ambientHourlyC: syntheticNairobiDay(), stressTest: false }).modes.baseline.energyKwh;
+  return Math.round((def.targetKwh / (def.rooms * baseDay * 30)) * 10) / 10;
+}
+export const HUB_PRESETS: (HubPreset & { sizeFactor: number })[] = PRESET_DEFS.map((def, i) => ({ ...def, id: `preset-${i}`, sizeFactor: presetFactor(def) }));
+
+/** Illustrative hub of selected-commodity rooms, each optionally scaled by `sizeFactor`; physics stays unchanged. */
+export function aggregateHub(room: ReturnType<typeof simulateDashboard>, roomCount: number, sizeFactor = 1) {
   if (!Number.isSafeInteger(roomCount) || roomCount < 1) throw new Error("Room count must be a positive whole number");
+  if (!Number.isFinite(sizeFactor) || sizeFactor <= 0) throw new Error("Room size factor must be a positive number");
+  const k = roomCount * sizeFactor;
   return {
     roomCount,
-    baseline: room.base.kw.map(kw => kw * roomCount),
-    naive: room.timer.kw.map(kw => kw * roomCount),
-    ai: room.ai.kw.map(kw => kw * roomCount),
+    sizeFactor,
+    baseline: room.base.kw.map(kw => kw * k),
+    naive: room.timer.kw.map(kw => kw * k),
+    ai: room.ai.kw.map(kw => kw * k),
     energy: energyImpact(
-      { kwh: room.base.kwh * roomCount, cost: room.base.cost * roomCount },
-      { kwh: room.ai.kwh * roomCount, cost: room.ai.cost * roomCount },
+      { kwh: room.base.kwh * k, cost: room.base.cost * k },
+      { kwh: room.ai.kwh * k, cost: room.ai.cost * k },
     ),
     kpis: {
       ...room.kpis,
-      monthlySavedKes: room.kpis.monthlySavedKes * roomCount,
-      eveningKwShed: room.kpis.eveningKwShed * roomCount,
-      nightThermalKwh: room.kpis.nightThermalKwh * roomCount,
+      monthlySavedKes: room.kpis.monthlySavedKes * k,
+      eveningKwShed: room.kpis.eveningKwShed * k,
+      nightThermalKwh: room.kpis.nightThermalKwh * k,
     },
   };
 }
