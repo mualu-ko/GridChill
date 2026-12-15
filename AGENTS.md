@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Simulation engine lives in `src/lib/sim.ts` as pure functions (tested in `src/test/sim.test.ts`); UI only renders its output — keeps physics testable and deterministic.
+- Weather is fetched client-side from Open-Meteo (`src/lib/weather.ts`) with a synthetic fallback — no key needed, app works offline.
+- AI copilot runs through `src/lib/copilot.functions.ts` (Lovable AI Gateway, streamed on server) and only on the "Refresh AI Analysis" click, to avoid spending credits on every control change.
+- App is dark-only: tokens in `:root` of `src/styles.css`, `dark` class on `<html>`.
