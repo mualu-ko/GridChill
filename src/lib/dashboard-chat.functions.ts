@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { answerDashboardQuestion } from "./dashboard-chat.server";
+import { BriefingError } from "./gridchill/briefing.server";
 
 const dashboardChatInput = z.object({
   context: z.string().min(2).max(65000),
@@ -16,7 +17,12 @@ export const askDashboardHelper = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ text: string; error: string | null }> => {
     try {
       return { text: await answerDashboardQuestion(data.context, data.messages), error: null };
-    } catch {
+    } catch (error) {
+      console.error("GridChill guide failed", {
+        status: error instanceof BriefingError ? error.status : null,
+        reason:
+          error instanceof BriefingError ? "provider_rejected" : "no_answer_or_transport_failure",
+      });
       return {
         text: "",
         error:

@@ -21,6 +21,7 @@ export async function answerDashboardQuestion(
     body: JSON.stringify({
       model: BRIEFING_MODEL,
       max_tokens: 500,
+      thinking: { type: "between_tools" },
       system: `${DASHBOARD_HELPER_PROMPT}\nCURRENT SCREEN DATA (JSON):\n${context}`,
       messages,
     }),

@@ -26,6 +26,7 @@ export async function writeBriefing(summary: unknown): Promise<string> {
     body: JSON.stringify({
       model: BRIEFING_MODEL,
       max_tokens: 500,
+      thinking: { type: "between_tools" },
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: `Simulation result:\n${JSON.stringify(summary)}` }],
     }),
