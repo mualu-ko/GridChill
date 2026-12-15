@@ -34,5 +34,5 @@ use the editor.
 - Weather is fetched client-side from Open-Meteo (`src/lib/weather.ts`) with a synthetic fallback — no key needed, app works offline.
 - AI copilot runs through `src/lib/copilot.functions.ts` (Lovable AI Gateway, streamed on server) and only on the "Refresh AI Analysis" click, to avoid spending credits on every control change.
 - App is dark-only: tokens in `:root` of `src/styles.css`, `dark` class on `<html>`.
-- All AI calls go through the Lovable AI Gateway SDK from server functions (`*.functions.ts` + `*.server.ts`); no provider keys or Supabase Edge Functions — one billing path, and edge functions aren't used on this stack.
+- AI calls run only in server functions (`*.functions.ts` + `*.server.ts`), never Supabase Edge Functions. The copilot uses the Lovable AI Gateway SDK; the GridChill briefing (`src/lib/gridchill/briefing.server.ts`) calls Anthropic directly with the `ANTHROPIC_API_KEY` secret — owner chose to bill briefings to their own Anthropic account.
 - Dashboard controls and dispatch explanations must reflect only inputs and schedules supported by the exact engine; do not imply extra fleet waves, rating scaling or staggered restarts.

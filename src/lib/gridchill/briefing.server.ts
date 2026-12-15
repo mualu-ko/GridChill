@@ -1,5 +1,3 @@
-import { streamMessage } from "@lovable.dev/ai-gateway";
-
 const SYSTEM_PROMPT = `You are GridChill AI, an energy advisor for Kenyan cold-chain operators (flower farms, butcheries, avocado packhouses).
 You receive the JSON result of a 24-hour cold-room simulation comparing three modes: Baseline (24/7 thermostat), Fixed Timer (compressor blindly OFF 18:00-21:59) and GridChill AI (night pre-cooling at 10.5 KES/kWh, then a smart rotating shed in the 21.0 KES/kWh evening peak).
 Write a short briefing (max 150 words, plain language, no jargon) covering:
@@ -9,19 +7,33 @@ Write a short briefing (max 150 words, plain language, no jargon) covering:
 4. The Room Flexibility Score and one practical recommendation.
 Use ONLY numbers present in the input. Never invent figures. Amounts are in KES.`;
 
-export const BRIEFING_MODEL = "anthropic/claude-sonnet-5-5";
+export const BRIEFING_MODEL = "claude-sonnet-5-5";
 
-/** Asks Claude (through the Lovable AI Gateway) for an operator briefing on a trace-free simulation summary. */
-export async function writeBriefing(summary: unknown): Promise<string> {
-  const stream = await streamMessage({
-    model: BRIEFING_MODEL,
-    max_tokens: 500,
-    system: SYSTEM_PROMPT,
-    messages: [{ role: "user", content: `Simulation result:\n${JSON.stringify(summary)}` }],
-  });
-  let text = "";
-  for await (const ev of stream) {
-    if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") text += ev.delta.text;
+/** Thrown when Anthropic rejects or fails a briefing request; carries only the HTTP status. */
+export class BriefingError extends Error {
+  constructor(public status: number) {
+    super(`Anthropic request failed (${status})`);
   }
-  return text.trim();
+}
+
+/** Asks Claude (on the owner's Anthropic account, ANTHROPIC_API_KEY) for an operator briefing on a trace-free simulation summary. */
+export async function writeBriefing(summary: unknown): Promise<string> {
+  const key = process.env["ANTHROPIC_API_KEY"];
+  if (!key) throw new BriefingError(401);
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      model: BRIEFING_MODEL,
+      max_tokens: 500,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: "user", content: `Simulation result:\n${JSON.stringify(summary)}` }],
+    }),
+  });
+  if (!res.ok) throw new BriefingError(res.status);
+  const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+  return (body.content ?? [])
+    .map((b) => (b.type === "text" ? (b.text ?? "") : ""))
+    .join("")
+    .trim();
 }

@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { GatewayError } from "@lovable.dev/ai-gateway";
-import { BRIEFING_MODEL, writeBriefing } from "./briefing.server";
+import { BRIEFING_MODEL, BriefingError, writeBriefing } from "./briefing.server";
 
 const Mode = z.record(z.string(), z.unknown());
 const Input = z.object({
@@ -35,7 +34,7 @@ export const getGridchillBriefing = createServerFn({ method: "POST" })
     try {
       return { briefing: await writeBriefing(summary), model: BRIEFING_MODEL, error: null as string | null };
     } catch (e) {
-      if (e instanceof GatewayError) console.error("gridchill briefing", e.code, e.httpStatus);
+      if (e instanceof BriefingError) console.error("gridchill briefing", e.status);
       else console.error(e);
       return { briefing: "", model: BRIEFING_MODEL, error: "The AI briefing is unavailable right now. Try again shortly." };
     }
