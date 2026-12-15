@@ -36,3 +36,4 @@ use the editor.
 - App defaults to dark and offers a persisted light/dark switch: light tokens in `:root`, dark tokens in `.dark`, and the user's choice in `localStorage`.
 - AI calls run only in server functions (`*.functions.ts` + `*.server.ts`), never Supabase Edge Functions. The copilot uses the Lovable AI Gateway SDK; the GridChill briefing (`src/lib/gridchill/briefing.server.ts`) calls Anthropic directly with the `ANTHROPIC_API_KEY` secret — owner chose to bill briefings to their own Anthropic account.
 - Dashboard controls and dispatch explanations must reflect only inputs and schedules supported by the exact engine; do not imply extra fleet waves, rating scaling or staggered restarts.
+- Financial presentation uses `src/lib/energy-impact.ts` to extrapolate compressor-only model energy and costs; never calibrate the physics or claim whole-facility savings from research benchmarks, because no site measurements validate them.

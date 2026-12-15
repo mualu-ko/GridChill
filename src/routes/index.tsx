@@ -81,9 +81,9 @@ function Index() {
     decision: [
       "Pre-cool overnight at 10.5 KES/kWh, then pre-chill again from 16:00 before the evening peak.",
       "Alternate 30-minute shed slots from 18:00–22:00, up to 120 minutes total; cut shedding short when the forecast reaches the safety guard.",
-      `${activeKpis.safe ? "AI stayed within the safe band in this simulation." : "AI breached the safe band — do not dispatch this scenario."} Fixed timer ${activeKpis.fixedTimerBreached ? "breached" : "stayed safe"}. Saving ${fmt(activeKpis.savedPct, 1)}% (KES ${fmt(activeKpis.monthlySavedKes)}/month).`,
+      `${activeKpis.safe ? "AI stayed within the safe band in this simulation." : "AI breached the safe band — do not dispatch this scenario."} Fixed timer ${activeKpis.fixedTimerBreached ? "breached" : "stayed safe"}. Modelled compressor energy-charge reduction ${fmt(activeKpis.savedPct, 1)}% (KES ${fmt(activeKpis.monthlySavedKes)} over 30 repeated model days), not a whole-facility bill saving.`,
     ],
-    alert: `GridChill: ${portal === "operator" ? commodity.label : "60 model rooms"}. Pre-cool 22:00–06:00; guarded rotating shed 18:00–22:00. ${activeKpis.safe ? "Simulated AI safe." : "Safety breach: do not dispatch."} Estimated saving KES ${fmt(activeKpis.monthlySavedKes / 30)}/day. Preview only.`,
+    alert: `GridChill: ${portal === "operator" ? commodity.label : "60 model rooms"}. Pre-cool 22:00–06:00; guarded rotating shed 18:00–22:00. ${activeKpis.safe ? "Simulated AI safe." : "Safety breach: do not dispatch."} Modelled compressor energy-charge reduction KES ${fmt(activeKpis.monthlySavedKes / 30)}/day, not measured bill savings. Preview only.`,
   };
 
   return (
@@ -249,6 +249,7 @@ function Index() {
             </div>
             <KpiCards
               k={room.kpis}
+              energy={room.energy}
               scale={`One fixed-spec ${commodity.label.toLowerCase()} model room · simulated tariff and COP`}
             />
             <RoomCharts c={commodity} base={room.base} timer={room.timer} ai={room.ai} />
@@ -266,17 +267,17 @@ function Index() {
               />
               <StatusPill label="Dispatch" ok text="30-minute rotating slots · forecast guard" />
             </div>
-            <KpiCards k={fleet.kpis} scale="Aggregated across 60 illustrative model rooms · 20 per commodity" />
+            <KpiCards k={fleet.kpis} energy={fleet.energy} scale="Aggregated across 60 illustrative model rooms · 20 per commodity; not a measured multi-room customer site" />
             <FleetChart baseline={fleet.baseline} naive={fleet.naive} ai={fleet.ai} />
             <p className="gc-fleet-limit">Fleet telemetry is simulated. No individual cold-room devices are connected, and room-level live status is not available in this prototype.</p>
           </>
         )}
 
-        <Copilot key={summary} summary={summary} fallback={fallback} />
+        <Copilot key={summary} summary={`${summary} Financial scope: compressor energy charges only, not a whole-facility bill. Thirty repeats of one model day; no measured customer data or facility calibration. Excludes auxiliary loads, electric defrost, taxes, levies and demand charges. Research benchmarks do not validate these savings; do not promise a 15–20% reduction.`} fallback={fallback} />
 
         <footer className="gc-footer border-t border-border pt-4 pb-6 text-sm text-muted-foreground">
           Built to complement Kenya Power's 360 MW evening battery tender and to absorb curtailed
-          night geothermal power. Tariffs: 10.5 KES/kWh from 10 PM to 6 AM, 21.0 KES/kWh otherwise.
+          night geothermal power. Assumed demo energy rates: 10.5 KES/kWh from 10 PM to 6 AM, 21.0 KES/kWh otherwise; not a verified customer tariff or full bill.
         </footer>
       </main>
     </div>

@@ -1,5 +1,6 @@
 // Presentation adapter only: all room physics comes from the supplied engine.
 import { COMMODITIES as THERMAL_COMMODITIES, simulate, syntheticNairobiDay, type SimulationResult, type ModeResult } from "./gridchill/simulator";
+import { energyImpact } from "./energy-impact";
 export type CommodityId = "frozen_meat" | "cut_roses" | "hass_avocado";
 const IDS = { frozen_meat: "frozenMeat", cut_roses: "cutRoses", hass_avocado: "hassAvocados" } as const;
 export interface Commodity { id: CommodityId; label: string; lo: number; hi: number }
@@ -26,7 +27,9 @@ function kpis(r: SimulationResult): Kpis {
 }
 export function simulateDashboard(id: CommodityId, weather: Weather, stress: boolean) {
   const result = simulate({ commodity: IDS[id], ambientHourlyC: weather.temp, stressTest: stress });
-  return { result, base: modeRun(result.modes.baseline), timer: modeRun(result.modes.fixedTimer), ai: modeRun(result.modes.gridchill), kpis: kpis(result) };
+  const base = modeRun(result.modes.baseline);
+  const ai = modeRun(result.modes.gridchill);
+  return { result, base, timer: modeRun(result.modes.fixedTimer), ai, kpis: kpis(result), energy: energyImpact(base, ai) };
 }
 /** Illustrative fleet: 20 identical model rooms per commodity; no extra dispatch logic. */
 export function simulateFleet(weather: Weather, stress: boolean) {
@@ -37,6 +40,10 @@ export function simulateFleet(weather: Weather, stress: boolean) {
   const breaches = rooms.reduce((sum, r) => sum + (r.ai.breach ? 20 : 0), 0);
   return {
     baseline: aggregate("base"), naive: aggregate("timer"), ai: aggregate("ai"), breaches,
+    energy: energyImpact(
+      { kwh: rooms.reduce((sum, r) => sum + r.base.kwh * 20, 0), cost: baselineCost },
+      { kwh: rooms.reduce((sum, r) => sum + r.ai.kwh * 20, 0), cost: aiCost },
+    ),
     kpis: {
       monthlySavedKes: (baselineCost - aiCost) * 30,
       savedPct: baselineCost > 0 ? (baselineCost - aiCost) / baselineCost * 100 : 0,
