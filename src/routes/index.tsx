@@ -139,7 +139,7 @@ function Index() {
             <p>{activeKpis.safe ? "The current GridChill strategy passes the model's commodity temperature constraint. This is not a live equipment confirmation." : "Do not dispatch this scenario. Review the temperature trace and stress-test conditions before considering any operational use."}</p>
           </div>
           <div className="gc-safety-reading">
-            {portal === "operator" ? <><strong>{fmt(room.ai.temp[room.ai.temp.length - 1], 1)}°C</strong><span>Modelled room temperature</span><small>{fmt(room.ai.kw[room.ai.kw.length - 1], 1)} kW compressor · {fmt(commodity.hi - room.ai.maxTemp, 1)}°C below safe ceiling</small></> : <><strong>{fleet.breaches}</strong><span>Model rooms breached</span><small>Of 60 illustrative rooms</small></>}
+            {portal === "operator" ? <><strong>{fmt(room.ai.temp[room.ai.temp.length - 1] ?? 0, 1)}°C</strong><span>Modelled room temperature</span><small>{fmt(room.ai.kw[room.ai.kw.length - 1] ?? 0, 1)} kW compressor · {fmt(commodity.hi - room.ai.maxTemp, 1)}°C below safe ceiling</small></> : <><strong>{fleet.breaches}</strong><span>Model rooms breached</span><small>Of 60 illustrative rooms</small></>}
           </div>
         </section>
         <section className="gc-controls grid gap-5 rounded-md border border-border bg-card p-5 lg:grid-cols-3" aria-label="Simulation controls">
